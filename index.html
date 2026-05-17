@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LerOuvindo — Documentos em Voz</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Merriweather:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  /* Reset e Variáveis */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --primary: #003366; 
+    --secondary: #008080; 
+    --secondary-light: #e0f2f1;
+    --bg-main: #F9F9F9;
+    --surface: #FFFFFF;
+    --text-main: #333333;
+    --text-muted: #6b7a90;
+    --border: #e2e8f0;
+    --success: #2d6a4f;
+    --error: #9b2335;
+    --highlight: #fff3cd; 
+  }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    background-color: var(--bg-main);
+    color: var(--text-main);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    transition: padding-bottom 0.3s;
+  }
+
+  /* Cabeçalho */
+  header {
+    background: var(--surface);
+    padding: 1rem 2rem;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.02);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .brand { display: flex; align-items: baseline; gap: 0.75rem; }
+  
+  .logo {
+    font-family: 'Merriweather', serif;
+    font-size: 1.5rem;
+    color: var(--primary);
+    font-weight: 700;
+  }
+  .logo span { color: var(--secondary); font-style: italic; }
+
+  .tagline {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .btn-reset {
+    display: none; /* Oculto por padrão, aparece quando há arquivo */
+    background: transparent;
+    border: 1px solid var(--primary);
+    color: var(--primary);
+    padding: 0.4rem 0.8rem;
+    border-radius: 6px;
+    font-size: 0.8rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  
+  .btn-reset:hover { background: var(--primary); color: white; }
+  
+  body.has-file .btn-reset { display: block; }
+
+  /* Layout Principal (3 Colunas no Desktop) */
+  .app-container {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 280px 300px 1fr;
+    gap: 1.5rem;
+    max-width: 1200px;
+    margin: 0 auto;
+    width: 100%;
+    padding: 2rem;
+    align-items: start;
+  }
+
+  /* Cards Semânticos */
+  .panel {
+    background: var(--surface);
+    border-radius: 12px;
+    padding: 1.5rem;
+    border: 1px solid var(--border);
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+
+  .section-label {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    font-weight: 600;
+    border-bottom: 2px solid var(--bg-main);
+    padding-bottom: 0.5rem;
+  }
+
+  /* Zona de Upload */
+  .drop-zone {
+    border: 2px dashed var(--border);
+    border-radius: 8px;
+    background: var(--bg-main);
+    padding: 2rem 1rem;
+    text-align: center;
+    cursor: pointer;
+    position: relative;
+    transition: all 0.3s ease;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    min-height: 160px;
+  }
+
+  .drop-zone:hover, .drop-zone.over {
+    border-color: var(--secondary);
+    background: var(--secondary-light);
+  }
+
+  .drop-zone input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    width: 100%;
+    height: 100%;
+  }
+
+  .drop-icon { font-size: 2rem; color: var(--secondary); }
+  .drop-title { font-weight: 600; font-size: 0.9rem; color: var(--primary); }
+  .drop-sub { font-size: 0.75rem; color: var(--text-muted); line-height: 1.4; }
+
+  /* Metadados do Documento */
+  .doc-meta { background: var(--bg-main); padding: 1rem; border-radius: 8px; }
+  .doc-title { font-weight: 600; font-size: 0.95rem; color: var(--primary); word-break: break-all; margin-bottom: 0.25rem; }
+  .doc-title.empty { color: var(--text-muted); font-style: italic; font-weight: 400; }
+  .doc-info { font-size: 0.8rem; color: var(--text-muted); }
+
+  /* UI de Controles (Voz e Ritmo) */
+  .control-group { display: flex; flex-direction: column; gap: 0.5rem; }
+  .control-label { font-size: 0.8rem; color: var(--text-muted); font-weight: 500; }
+  
+  .voice-select {
+    width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.6rem;
+    font-family: 'Inter', sans-serif;
+    font-size: 0.85rem;
+    color: var(--text-main);
+    background: var(--surface);
+    outline: none;
+    cursor: pointer;
+    transition: border-color 0.2s;
+  }
+  .voice-select:focus { border-color: var(--secondary); }
+
+  .speed-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.5rem;
+  }
+
+  .sp-btn {
+    background: var(--bg-main);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.5rem 0;
+    font-size: 0.8rem;
+    font-weight: 500;
+    font-family: 'Inter', sans-serif;
+    cursor: pointer;
+    color: var(--text-muted);
+    transition: all 0.2s;
+  }
+
+  .sp-btn:hover { border-color: var(--secondary); color: var(--secondary); }
+  .sp-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
+
+  /* Player Controls */
+  .player-core {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-top: 0.5rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .btn-play {
+    width: 50px; height: 50px;
+    border-radius: 50%;
+    background: var(--primary);
+    border: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: all 0.2s;
+    box-shadow: 0 4px 10px rgba(0, 51, 102, 0.2);
+  }
+
+  .btn-play:hover:not(:disabled) { background: var(--secondary); transform: scale(1.05); }
+  .btn-play:disabled { background: var(--border); cursor: not-allowed; box-shadow: none; }
+  .btn-play svg { width: 18px; height: 18px; fill: white; }
+
+  /* Progress Bar */
+  .progress-wrap { flex: 1; display: flex; flex-direction: column; gap: 0.4rem; }
+  .progress-outer {
+    height: 6px;
+    background: var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+    cursor: pointer;
+  }
+  .progress-inner {
+    height: 100%;
+    background: var(--secondary);
+    width: 0%;
+    transition: width 0.3s linear;
+  }
+  .time-row { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--text-muted); font-weight: 500; }
+
+  /* Status e Loading */
+  .status-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    margin-top: auto;
+    padding-top: 1rem;
+  }
+
+  .loader-spinner {
+    display: none;
+    width: 14px; height: 14px;
+    border: 2px solid var(--border);
+    border-top-color: var(--secondary);
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; display: none; }
+  .dot.ok { background: var(--success); display: block;}
+  .dot.err { background: var(--error); display: block;}
+
+  /* Área de Leitura (Output) */
+  .panel-output { height: 100%; }
+  
+  .chunk-box {
+    font-size: 1.05rem; 
+    line-height: 1.8;
+    color: var(--text-main);
+    font-family: 'Merriweather', serif;
+    height: calc(100vh - 220px);
+    overflow-y: auto;
+    background: var(--bg-main);
+    border-radius: 8px;
+    padding: 1.5rem;
+    border: 1px solid var(--border);
+  }
+
+  .chunk-box span { transition: background-color 0.2s; border-radius: 4px; }
+  .cur-sent {
+    background: var(--highlight);
+    color: var(--primary);
+    font-weight: 500;
+  }
+
+  footer {
+    text-align: center;
+    padding: 1.5rem;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .chunk-box::-webkit-scrollbar { width: 8px; }
+  .chunk-box::-webkit-scrollbar-track { background: var(--bg-main); }
+  .chunk-box::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+  .chunk-box::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+  /* === RESPONSIVIDADE E LÓGICA MOBILE (MINI-PLAYER) === */
+  
+  /* Ajuste Intermediário (Tablets) */
+  @media (max-width: 1024px) {
+    .app-container { 
+      grid-template-columns: 300px 1fr; 
+      grid-template-areas: 
+        "input output"
+        "control output";
+    }
+    .panel-input { grid-area: input; }
+    .panel-control { grid-area: control; }
+    .panel-output { grid-area: output; }
+  }
+
+  /* Ajuste Mobile (Smartphones) */
+  @media (max-width: 768px) {
+    header { padding: 1rem; flex-wrap: wrap; gap: 0.5rem; }
+    .tagline { display: none; } /* Esconde tagline no mobile para dar espaço ao botão Novo Doc */
+    
+    body.has-file { padding-bottom: 260px; } /* Espaço para o player sticky não cobrir o texto */
+
+    .app-container { 
+      grid-template-columns: 1fr; 
+      grid-template-areas: "input" "control" "output";
+      padding: 1rem;
+      gap: 1rem;
+    }
+
+    /* Estado de Leitura no Mobile (Esconde Upload e Fixa Player) */
+    body.has-file .panel-input { 
+      display: none; 
+    }
+
+    body.has-file .panel-control {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      z-index: 1000;
+      border-radius: 20px 20px 0 0;
+      padding: 1rem 1.25rem;
+      box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.1);
+      margin: 0;
+      border: none;
+      border-top: 1px solid var(--border);
+      /* Transforma a grid de controles para caber melhor */
+      gap: 0.75rem; 
+    }
+
+    body.has-file .control-group { margin-bottom: 0; }
+    body.has-file .status-bar { display: none; } /* Oculta status no player móvel para poupar espaço */
+    
+    body.has-file .player-core { padding-top: 0.75rem; margin-top: 0; }
+
+    /* Libera o container de texto para ocupar a tela */
+    body.has-file .panel-output { 
+      height: auto; 
+      border: none; 
+      padding: 0; 
+      box-shadow: none; 
+      background: transparent; 
+    }
+    
+    body.has-file .chunk-box { 
+      height: auto; 
+      min-height: 60vh; 
+      border: none; 
+      padding: 0 0.5rem; 
+      background: transparent; 
+      font-size: 1rem; /* Fonte ligeiramente menor no celular */
+    }
+
+    footer { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="logo">Ler<span>Ouvindo</span></div>
+    <div class="tagline">Processamento Local Estrito</div>
+  </div>
+  <button id="btnReset" class="btn-reset" onclick="resetApp()">+ Novo Documento</button>
+</header>
+
+<main class="app-container" id="appContainer">
+  
+  <aside class="panel panel-input">
+    <div>
+      <h2 class="section-label">1. Origem do Documento</h2>
+      <div class="drop-zone" id="dropZone">
+        <input type="file" id="fileInput" accept=".txt,.md,.docx,.pdf">
+        <div class="drop-icon">📄</div>
+        <div class="drop-title">Arraste ou Clique Aqui</div>
+        <div class="drop-sub">.TXT, .MD, .DOCX, .PDF</div>
+      </div>
+    </div>
+
+    <div class="doc-meta">
+      <div class="doc-title empty" id="docTitle">Nenhum arquivo carregado</div>
+      <div class="doc-info" id="docInfo">Aguardando importação...</div>
+    </div>
+  </aside>
+
+  <section class="panel panel-control">
+    <h2 class="section-label">2. Ajustes de Narração</h2>
+    
+    <div class="control-group">
+      <label class="control-label">Voz Sintética</label>
+      <select class="voice-select" id="voiceSelect"></select>
+    </div>
+
+    <div class="control-group">
+      <label class="control-label">Cadência de Leitura</label>
+      <div class="speed-grid">
+        <button class="sp-btn" data-r="0.8" onclick="setSpeed(this)">0.8×</button>
+        <button class="sp-btn active" data-r="1" onclick="setSpeed(this)">1.0×</button>
+        <button class="sp-btn" data-r="1.2" onclick="setSpeed(this)">1.2×</button>
+        <button class="sp-btn" data-r="1.5" onclick="setSpeed(this)">1.5×</button>
+      </div>
+    </div>
+
+    <div class="player-core">
+      <button class="btn-play" id="btnPlay" onclick="togglePlay()" disabled aria-label="Play/Pause">
+        <svg id="playIcon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+      </button>
+      <div class="progress-wrap">
+        <div class="progress-outer" id="progressBar" onclick="seekBar(event)">
+          <div class="progress-inner" id="progressFill"></div>
+        </div>
+        <div class="time-row">
+          <span id="timeElapsed">0:00</span>
+          <span id="timeTotal">—</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="status-bar" id="statusBar">
+      <div class="loader-spinner" id="statusSpinner"></div>
+      <div class="dot" id="statusDot"></div>
+      <span id="statusText">Sistema ocioso.</span>
+    </div>
+  </section>
+
+  <section class="panel panel-output">
+    <h2 class="section-label">3. Texto em Foco</h2>
+    <div class="chunk-box" id="chunkBox">
+      <em>O manuscrito processado aparecerá aqui...</em>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  Arquitetura Local-First • PDF.js & Mammoth.js • Execução 100% Privada
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.4.21/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+
+<script>
+  try {
+      if (typeof window['pdfjs-dist/build/pdf'] !== 'undefined') {
+          window.pdfjsLib = window['pdfjs-dist/build/pdf'];
+      }
+      if (typeof pdfjsLib !== 'undefined') {
+          pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+      }
+  } catch (e) {
+      console.warn("Aviso: Falha na inicialização estrita do motor de PDF.", e);
+  }
+
+  let sents = [], idx = 0, playing = false, rate = 1, total = 0;
+
+  const dz = document.getElementById('dropZone');
+  const fileInput = document.getElementById('fileInput');
+
+  fileInput.addEventListener('change', e => {
+      if(e.target.files.length > 0) loadDocument(e.target.files[0]);
+      fileInput.value = ''; 
+  });
+  
+  dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('over'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('over'));
+  dz.addEventListener('drop', e => { 
+      e.preventDefault(); 
+      dz.classList.remove('over'); 
+      if(e.dataTransfer.files.length > 0) loadDocument(e.dataTransfer.files[0]); 
+  });
+
+  function resetApp() {
+      stopAudio();
+      document.body.classList.remove('has-file');
+      document.getElementById('docTitle').textContent = 'Nenhum arquivo carregado';
+      document.getElementById('docTitle').classList.add('empty');
+      document.getElementById('docInfo').textContent = 'Aguardando importação...';
+      document.getElementById('chunkBox').innerHTML = '<em>O manuscrito processado aparecerá aqui...</em>';
+      document.getElementById('btnPlay').disabled = true;
+      setStatus('ok', 'Sistema ocioso.');
+  }
+
+  async function loadDocument(file) {
+    if (!file) return;
+    
+    try {
+        const t = document.getElementById('docTitle');
+        t.textContent = file.name; 
+        t.classList.remove('empty');
+        
+        stopAudio();
+        setStatus('loading', 'Analisando o documento...');
+        document.getElementById('btnPlay').disabled = true;
+        document.getElementById('chunkBox').innerHTML = '<em>Processando texto, aguarde...</em>';
+        
+        const ext = file.name.split('.').pop().toLowerCase();
+        let extractedText = "";
+
+        if (ext === 'txt' || ext === 'md') {
+            extractedText = await file.text();
+        } 
+        else if (ext === 'docx') {
+            if (typeof mammoth === 'undefined') throw new Error("Dependência DOCX ausente.");
+            const arrayBuffer = await file.arrayBuffer();
+            const result = await mammoth.extractRawText({arrayBuffer: arrayBuffer});
+            extractedText = result.value;
+        } 
+        else if (ext === 'pdf') {
+            if (typeof pdfjsLib === 'undefined') throw new Error("Dependência PDF ausente.");
+            const arrayBuffer = await file.arrayBuffer();
+            const pdf = await pdfjsLib.getDocument(arrayBuffer).promise;
+            let fullText = "";
+            
+            setStatus('loading', `Extraindo ${pdf.numPages} páginas...`);
+            for (let i = 1; i <= pdf.numPages; i++) {
+                const page = await pdf.getPage(i);
+                const content = await page.getTextContent();
+                const pageText = content.items.map(item => item.str).join(' ');
+                fullText += pageText + " \n";
+            }
+            extractedText = fullText;
+        } 
+        else {
+            throw new Error(`Formato .${ext} não suportado.`);
+        }
+
+        prepararLeitura(extractedText, file.size);
+
+    } catch (e) {
+        setStatus('err', 'Erro na leitura: ' + e.message);
+        document.getElementById('chunkBox').innerHTML = `<em>${e.message}</em>`;
+    }
+  }
+
+  function prepararLeitura(textoBruto, sizeBytes) {
+    const limpo = textoBruto.replace(/\s+/g, ' ').trim();
+    if (!limpo) {
+      setStatus('err', 'Documento sem texto identificável.');
+      return;
+    }
+
+    sents = limpo.replace(/([.!?])\s+/g, '$1|').split('|').map(s => s.trim()).filter(s => s.length > 2);
+    total = sents.length; 
+    idx = 0;
+    
+    document.getElementById('docInfo').textContent = `${total} sentenças • ${(sizeBytes / 1024).toFixed(1)} KB`;
+
+    renderChunk();
+    populateVoices();
+    
+    document.getElementById('btnPlay').disabled = false;
+    
+    // Altera o estado da interface para o modo "has-file" (útil no mobile)
+    document.body.classList.add('has-file');
+    
+    const sec = Math.round(limpo.split(' ').length / 140 * 60);
+    document.getElementById('timeTotal').textContent = '~' + fmt(sec);
+    
+    setStatus('ok', 'Pronto para leitura.');
+  }
+
+  function renderChunk() {
+    const html = sents.map((s, i) => `<span id="s${i}">${s} </span>`).join('');
+    document.getElementById('chunkBox').innerHTML = html;
+  }
+
+  function highlight(i) {
+    document.querySelectorAll('#chunkBox span').forEach(s => s.classList.remove('cur-sent'));
+    const el = document.getElementById('s' + i);
+    if (el) { 
+      el.classList.add('cur-sent'); 
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' }); 
+    }
+    
+    document.getElementById('progressFill').style.width = (total > 1 ? (i / (total - 1)) * 100 : 0) + '%';
+    
+    const words = sents.join(' ').split(' ').length;
+    const totalSec = Math.round(words / 140 * 60 / rate);
+    document.getElementById('timeElapsed').textContent = fmt(Math.round(i / total * totalSec));
+  }
+
+  function fmt(s) { return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+
+  function speak(i) {
+    if (i >= sents.length) { 
+      playing = false; 
+      updateIcon(); 
+      idx = 0; 
+      setStatus('ok', 'Leitura finalizada.'); 
+      return; 
+    }
+    
+    idx = i; 
+    highlight(i);
+    
+    const u = new SpeechSynthesisUtterance(sents[i]);
+    u.rate = rate; 
+    u.pitch = 1.02; 
+    
+    const v = getVoice(); 
+    if (v) u.voice = v;
+    
+    u.onend = () => { if (playing) speak(i + 1); };
+    u.onerror = () => { if (playing) speak(i + 1); };
+    
+    speechSynthesis.speak(u);
+  }
+
+  function togglePlay() {
+    if (!sents.length) return;
+    if (playing) { 
+      playing = false; 
+      speechSynthesis.cancel(); 
+      updateIcon(); 
+      setStatus('ok', 'Leitura pausada.'); 
+    } else { 
+      playing = true; 
+      updateIcon(); 
+      setStatus('ok', 'Em reprodução...'); 
+      speak(idx); 
+    }
+  }
+
+  function stopAudio() { 
+    playing = false; 
+    speechSynthesis.cancel(); 
+    updateIcon(); 
+    idx = 0; 
+  }
+
+  function updateIcon() {
+    document.getElementById('playIcon').innerHTML = playing
+      ? '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>'
+      : '<path d="M8 5v14l11-7z"/>';
+  }
+
+  function setSpeed(btn) {
+    document.querySelectorAll('.sp-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active'); 
+    rate = parseFloat(btn.dataset.r);
+    
+    if (playing) { 
+      const i = idx; 
+      speechSynthesis.cancel(); 
+      setTimeout(() => { if (playing) speak(i); }, 80); 
+    }
+  }
+
+  function populateVoices() {
+    const sel = document.getElementById('voiceSelect'); 
+    sel.innerHTML = '';
+    const vs = speechSynthesis.getVoices();
+    
+    let ptv = vs.filter(v => v.lang.startsWith('pt'));
+    
+    ptv.sort((a, b) => {
+      const deRobotica = /(google|natural|premium|microsoft|edge|neural)/i;
+      const aPremium = deRobotica.test(a.name);
+      const bPremium = deRobotica.test(b.name);
+      if (aPremium && !bPremium) return -1;
+      if (!aPremium && bPremium) return 1;
+      return a.name.localeCompare(b.name);
+    });
+
+    (ptv.length ? ptv : vs).forEach(v => {
+      const o = document.createElement('option');
+      o.value = v.name; 
+      o.textContent = v.name + ' (' + v.lang + ')'; 
+      sel.appendChild(o);
+    });
+    
+    if (!sel.options.length) { 
+      const o = document.createElement('option'); 
+      o.textContent = 'Voz padrão do sistema'; 
+      sel.appendChild(o); 
+    }
+  }
+
+  function getVoice() { 
+    return speechSynthesis.getVoices().find(v => v.name === document.getElementById('voiceSelect').value) || null; 
+  }
+
+  if (speechSynthesis.onvoiceschanged !== undefined) {
+    speechSynthesis.onvoiceschanged = () => { populateVoices(); };
+  }
+
+  document.getElementById('voiceSelect').addEventListener('change', () => {
+    if (playing) { 
+      const i = idx; 
+      speechSynthesis.cancel(); 
+      setTimeout(() => speak(i), 80); 
+    }
+  });
+
+  function seekBar(e) {
+    if (!sents.length) return;
+    const pct = (e.clientX - e.currentTarget.getBoundingClientRect().left) / e.currentTarget.offsetWidth;
+    idx = Math.max(0, Math.min(Math.floor(pct * total), total - 1));
+    
+    if (playing) { 
+      speechSynthesis.cancel(); 
+      setTimeout(() => speak(idx), 50); 
+    } else {
+      highlight(idx);
+    }
+  }
+
+  function setStatus(state, msg) {
+    const textEl = document.getElementById('statusText');
+    const spinner = document.getElementById('statusSpinner');
+    const dot = document.getElementById('statusDot');
+    
+    textEl.textContent = msg;
+    spinner.style.display = 'none';
+    dot.className = 'dot';
+    
+    if (state === 'loading') {
+      spinner.style.display = 'block';
+    } else if (state === 'ok') {
+      dot.classList.add('ok');
+    } else if (state === 'err') {
+      dot.classList.add('err');
+    }
+  }
+  
+  setTimeout(populateVoices, 500);
+</script>
+</body>
+</html>
